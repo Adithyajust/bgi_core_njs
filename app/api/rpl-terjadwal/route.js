@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { parseWorkbook, UploadError } from "@/modules/rpl-terjadwal/workbook"
 import { getUserDataScope } from "@/lib/access-control"
-import { saveUpload, listUploads, getUploadRows, getReportData, saveReportEdit, listReportingUkerOptions, resolveReportingUker } from "@/modules/rpl-terjadwal/database"
+import { saveUpload, listUploads, getUploadRows, getReportData, saveReportEdit, listReportingUkerOptions, resolveReportingUker, findLatestBatch, getBatchDSR } from "@/modules/rpl-terjadwal/database"
 import { buildReport, STATUSES, validateEdit } from "@/modules/rpl-terjadwal/calculations"
 
 import { authorize, errorResponse, json, readBytes } from "@/modules/rpl-terjadwal/http"
@@ -10,6 +10,7 @@ import { getParameterMaster } from "@/modules/rpl-terjadwal/parameter-database"
 import { applyParameterSnapshot, validateRevision } from "@/modules/rpl-terjadwal/parameters"
 import { getDSRFromCRO } from "@/modules/rpl-terjadwal/cro-query"
 import { mapCROToDSR } from "@/modules/rpl-terjadwal/cro-mapper"
+import { getLastSync, getNextSyncRange, saveSyncCheckpoint } from "@/modules/rpl-terjadwal/dsr-sync.js"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -22,55 +23,59 @@ export async function POST(request) {
     if (!["preview", "commit"].includes(mode)) throw new UploadError("Mode upload tidak valid.")
     const selectedUker = await resolveReportingUker(params.get("uker_id"), getUserDataScope(auth.user))
     const unit = (selectedUker?.nama_uker || "").trim()
-    const fileName = (params.get("file_name") || "").split(/[\\/]/).pop()
+    const fileName = (params.get("file_name") || "").split(/[\/]/).pop()
     if (!unit || unit.length > 150) throw new UploadError("Pilih unit pelaporan yang valid dari Master Uker.")
     if (!fileName || fileName.length > 255 || !/\.xlsx$/i.test(fileName)) throw new UploadError("Pilih file .xlsx, bukan .xls atau .xlsm.")
     const parsed = parseWorkbook(await readBytes(request), params.get("period"))
     const master = await getParameterMaster(Number(selectedUker.id))
     const data = applyParameterSnapshot(parsed, master)
-    // const croDSR = await getDSRFromCRO({
-    //   startDate: `${data.period}-01`,
-    //   endDate: `${data.period}-31`,
-    //   branch: unit
-    // })
 
-    // data.dsr = mapCROToDSR(croDSR)
-    console.log("CRO FILTER:", {
-        startDate: `${data.period}-01`,
-        endDate: `${data.period}-31`,
-        branch: unit
-    });
+    // Incremental DSR: continue from last sync date for this period + unit
+    const ukerId = Number(selectedUker.id)
+    const [year, month] = data.period.split("-")
+    const monthEnd = `${data.period}-${String(new Date(Number(year), Number(month), 0).getDate()).padStart(2, "0")}`
+    const today = new Date().toISOString().substring(0, 10)
+    const targetDate = today < monthEnd ? today : monthEnd
+    const previousBatch = await findLatestBatch({ period: data.period, ukerId })
+    let syncRange
+    let dsrRows = []
 
-   const [year, month] = data.period.split("-")
+    if (previousBatch) {
+      dsrRows = await getBatchDSR(previousBatch.id)
+      const existingLastDate = dsrRows.reduce((latest, row) => row.event_date > latest ? row.event_date : latest, "")
+      const lastSync = await getLastSync({ reportingUkerId: ukerId, period: data.period, branch: unit })
+      syncRange = getNextSyncRange(lastSync?.last_sync_date || existingLastDate, targetDate)
 
-    const lastDay = new Date(
-        Number(year),
-        Number(month),
-        0
-    ).getDate()
+      if (syncRange.startDate <= syncRange.endDate) {
+        const croDSR = await getDSRFromCRO({ startDate: syncRange.startDate, endDate: syncRange.endDate, branch: unit })
+        const newRows = mapCROToDSR(croDSR)
+        let nextSourceRow = dsrRows.length + 1
+        for (const row of newRows) row.source_row = nextSourceRow++
+        dsrRows.push(...newRows)
+      }
+    } else {
+      const [year, month] = data.period.split("-")
+      const lastDay = new Date(Number(year), Number(month), 0).getDate()
+      syncRange = { startDate: `${data.period}-01`, endDate: `${data.period}-${String(lastDay).padStart(2, "0")}` }
+      const croDSR = await getDSRFromCRO({ startDate: syncRange.startDate, endDate: syncRange.endDate, branch: unit })
+      dsrRows = mapCROToDSR(croDSR)
+    }
 
-    const croDSR = await getDSRFromCRO({
-        startDate: `${data.period}-01`,
-        endDate: `${data.period}-${String(lastDay).padStart(2,"0")}`,
-        branch: unit
-    })
-
-    console.log("CRO RAW RESULT:", croDSR.length)
-    console.log("CRO SAMPLE:", croDSR.slice(0,3))
-
-
-    data.dsr = mapCROToDSR(croDSR)
-
-
-    console.log("DSR MAPPED RESULT:", data.dsr.length)
-    console.log("DSR SAMPLE:", data.dsr.slice(0,3))
+    data.dsr = dsrRows
 
     const preview = { period: data.period, period_label: data.period_label, file_hash: data.file_hash, parameter_revision: master.revision, summary: data.summary, warnings: data.warnings, errors: data.errors, error_count: data.error_count, planning: data.planning.slice(0, 50), dsr: data.dsr.slice(0, 50), parameter_count: data.parameters.length, missing_denom: data.parameters.filter(r => !r.denom).length }
     if (data.error_count) return json({ success: false, message: "Perbaiki seluruh baris tidak valid sebelum menyimpan. Belum ada data yang disimpan.", data: preview }, 422)
     if (mode === "preview") return json({ success: true, data: preview })
     if (params.get("preview_hash") !== data.file_hash) throw new UploadError("File berubah. Lakukan preview kembali.", 409)
     if (!params.has("parameter_revision") || validateRevision(Number(params.get("parameter_revision"))) !== master.revision) throw new UploadError("Parameter berubah. Lakukan preview kembali.", 409)
-    const id = await saveUpload(data, { fileName, unit, ukerId: Number(selectedUker.id), user: auth.user, request })
+
+    const id = await saveUpload(data, { fileName, unit, ukerId, user: auth.user, request })
+
+    // Update sync checkpoint after successful commit
+    if (syncRange) {
+      await saveSyncCheckpoint({ reportingUkerId: ukerId, period: data.period, branch: unit, lastSyncDate: syncRange.endDate, batchId: id })
+    }
+
     return json({ success: true, message: "Perencanaan berhasil disimpan dan DSR diambil dari CRO sebagai satu versi upload.", data: { id, ...data.summary } }, 201)
   } catch (error) { return errorResponse(error) }
 }

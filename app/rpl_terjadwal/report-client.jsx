@@ -158,7 +158,21 @@ export default function RplReport({ batch }) {
     {draft && <Editor draft={draft} setDraft={setDraft} busy={saving} onSave={save} onCancel={() => setDraft(null)} />}
     {view === "guide" ? <Guide /> : loading ? <p role="status">Menghitung dan memuat grid…</p> : report && <>
       <p className="rpl-upload-help">{num(report.summary.unique_tids)} TID · {num(report.summary.planning_rows)} baris Perencanaan · {num(report.summary.dsr_rows)} baris DSR. Laporan menggunakan versi upload yang dipilih{search || cluster || machine ? " dan filter aktif" : ""}.</p>
-      {report.summary.missing_denom > 0 && <p className="rpl-upload-warning">{num(report.summary.missing_denom)} TID belum memiliki Denom. Lengkapi pada tab Edit agar nilai rupiah dapat dihitung.</p>}
+      {report.summary.missing_denom > 0 && (
+      <div className="rpl-upload-warning">
+        <p>{num(report.summary.missing_denom)} TID belum memiliki Denom. Lengkapi pada tab Edit agar nilai rupiah dapat dihitung.</p>
+        <details>
+          <summary>Detail {num(report.summary.missing_denom)} TID</summary>
+          <ul style={{ marginTop: 8, paddingLeft: 20 }}>
+            {report.summary.missing_denom_items?.map((item, i) => (
+              <li key={i} style={{ marginBottom: 4 }}>
+                <code>{item.tid}</code> — {item.location || "—"} ({item.machine_type || "—"}) {item.cluster ? `· Cluster: ${item.cluster}` : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </div>
+    )}
       {["planning", "dsr"].includes(view) && <><p className="rpl-upload-help">Denom berasal dari parameter yang tersimpan pada versi laporan ini. Perbarui melalui tab Edit. Tombol Catatan memperbarui penyebab, kendala, dan catatan tambahan.</p><Grid label={TABS.find(t => t[0] === view)[1]} headers={["Baris", "Date", "TID", "Nama Lokasi", "Jenis Mesin", "Cluster", view === "planning" ? "Pagu Perencanaan (lembar)" : "Pagu Realisasi (lembar)", "Forecast", "Realisasi", "Status", "Penyebab", "Kendala", "Catatan Tambahan", "Denom", "Aksi"]} rows={report.details.items.map(r => [r.source_row, r.event_date, r.tid, r.location, r.machine_type, r.cluster, num(r.sheets), r.forecast ? "Ya" : "Tidak", r.realized ? "Ya" : "Tidak", <Status key="status" value={r.status} />, r.cause, r.obstacle, r.note, r.denom || "Belum diisi", <button key="edit" type="button" className="ghost-button" disabled={disabled} onClick={() => openEditor({ type: "detail", kind: view, source_row: r.source_row, cause: r.cause || "", obstacle: r.obstacle || "", note: r.note || "" })}>Catatan</button>])} /></>}
       {view === "daily" && <Daily report={report} />}
       {view === "kpi" && <><Indicators report={report} /><h4>Rincian Evaluasi Forecasting</h4><Grid label="Rincian evaluasi forecasting" headers={["Kategori", "Definisi", "Jumlah kejadian", "% terhadap baris Perencanaan"]} rows={[...report.categories.map(r => [r.status, r.definition, num(r.count), pct(r.share)]), ["Total TID terisi", "Jumlah baris Perencanaan", num(report.summary.planning_rows), report.summary.planning_rows ? "100,00%" : "0,00%"]]} /><p className="rpl-upload-help">Persentase rincian mengikuti kolom D Excel: pembagi seluruh baris Perencanaan, termasuk untuk False Negative, sehingga dapat melebihi 100%. KPI False Negative di atas menggunakan total Realisasi sebagai pembagi.</p></>}

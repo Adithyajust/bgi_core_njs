@@ -115,6 +115,29 @@ export async function listUploads(after = 2147483647) {
   return { items: result.recordset.slice(0, 20).map(({ summary_json, warnings_json, ...item }) => ({ ...item, summary: JSON.parse(summary_json), warnings: JSON.parse(warnings_json) })), has_more: result.recordset.length > 20 }
 }
 
+export async function findLatestBatch({ period, ukerId }) {
+  const db = await connectDB()
+  const result = await db.request()
+    .input("period", sql.Char(7), period)
+    .input("uker", sql.BigInt, ukerId)
+    .query(`
+      SELECT TOP 1 id, period, reporting_unit, reporting_uker_id, file_name,
+        CONVERT(VARCHAR(19), uploaded_at, 126) AS uploaded_at
+      FROM dbo.rpl_upload_batches
+      WHERE period = @period AND reporting_uker_id = @uker
+      ORDER BY id DESC;`)
+  return result.recordset[0] || null
+}
+
+export async function getBatchDSR(batchId) {
+  const db = await connectDB()
+  const result = await db.request().input("batch", sql.Int, batchId).query(`
+    SELECT source_row, CONVERT(CHAR(10), event_date, 23) AS event_date,
+      tid, location, machine_type, cluster, sheets, forecast, realized, status, cause, obstacle, note
+    FROM dbo.rpl_dsr_uploads WHERE batch_id = @batch ORDER BY source_row;`)
+  return result.recordset
+}
+
 export async function getUploadRows({ batch, kind, after, search }) {
   const table = kind === "planning" ? "rpl_planning_uploads" : "rpl_dsr_uploads"
   const db = await connectDB()

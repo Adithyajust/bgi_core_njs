@@ -116,6 +116,7 @@ export function buildReport(data, filters = {}) {
   summary.total_clusters = settings.total_clusters
   summary.unique_tids = visible.length
   summary.missing_denom = visible.filter(r => !r.denom).length
+  summary.missing_denom_items = visible.filter(r => !r.denom).map(r => ({ tid: r.tid, location: r.location, machine_type: r.machine_type, cluster: r.cluster }))
   const daily = Array.from({ length: days }, (_, i) => {
     const date = `${data.period}-${String(i + 1).padStart(2, "0")}`
     const counts = evaluateRows(p.filter(r => r.event_date === date), d.filter(r => r.event_date === date))
