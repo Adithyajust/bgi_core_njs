@@ -8,7 +8,7 @@ const configuredDevOrigins = String(
   .filter(Boolean)
 
 const allowedDevOrigins = [
-  ...new Set(["192.168.20.99", ...configuredDevOrigins]),
+  ...Array.from(new Set(["192.168.20.99", ...configuredDevOrigins])),
 ]
 
 /** @type {import('next').NextConfig} */
