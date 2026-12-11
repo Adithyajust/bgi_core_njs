@@ -16,3 +16,7 @@ export function IconReport({ className }) {
 export function IconCog({ className }) {
   return <svg className={className} viewBox="0 0 24 24" fill="none"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" stroke="currentColor" strokeWidth="1.7"/><path d="M19 13.5v-3l-2.1-.5c-.2-.6-.4-1-.7-1.5l1.1-1.9-2.1-2.1-1.9 1.1c-.5-.3-1-.5-1.5-.7L10.5 3h-3l-.5 2.1c-.6.2-1 .4-1.5.7L3.6 4.7 1.5 6.8l1.1 1.9c-.3.5-.5 1-.7 1.5L0 10.5v3l2.1.5c.2.6.4 1 .7 1.5l-1.1 1.9 2.1 2.1 1.9-1.1c.5.3 1 .5 1.5.7l.5 2.1h3l.5-2.1c.6-.2 1-.4 1.5-.7l1.9 1.1 2.1-2.1-1.1-1.9c.3-.5.5-1 .7-1.5l2.1-.5Z" transform="translate(2 0) scale(.85)" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/></svg>;
 }
+
+export function IconATM({ className }) {
+  return <svg className={className} viewBox="0 0 24 24" fill="none"><path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/><path d="M9 11h6M9 15h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/></svg>;
+}

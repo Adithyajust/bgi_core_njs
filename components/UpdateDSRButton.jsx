@@ -15,7 +15,10 @@ export default function UpdateDSRButton({period, ukerId}) {
    })
    const data=await res.json()
    if(!res.ok) throw new Error(data.message||"Update gagal")
-   setMessage(`Berhasil update ${data.data?.count||0} data DSR`)
+   const cnt = data.data?.count ?? 0
+   const rng = data.data?.range
+   const rangeStr = rng ? ` (${rng.startDate} s/d ${rng.endDate})` : ""
+   setMessage(`Berhasil update ${cnt} data DSR${rangeStr}`)
   }catch(e){setMessage(e.message)}
   finally{setLoading(false)}
  }

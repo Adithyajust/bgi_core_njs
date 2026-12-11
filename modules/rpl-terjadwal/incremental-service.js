@@ -47,7 +47,8 @@ export async function runIncrementalDSR({
     return {
       success: true,
       message: "Tidak ada DSR baru",
-      count: 0
+      count: 0,
+      range: { startDate: range.startDate, endDate: range.endDate }
     }
   }
 
@@ -82,6 +83,6 @@ export async function runIncrementalDSR({
     success: true,
     batchId,
     count: rows.length,
-    range
+    range: { startDate: range.startDate, endDate: range.endDate }
   }
 }

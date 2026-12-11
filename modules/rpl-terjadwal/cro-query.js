@@ -1,6 +1,10 @@
 import { getCROConnection } from "./cro-database.js"
 
-export async function getDSRFromCRO({ startDate, endDate, branch }) {
+export async function getDSRFromCRO({
+  startDate,
+  endDate,
+  branch
+}) {
   console.log("CRO QUERY PARAM:", {
       startDate,
       endDate,
@@ -28,7 +32,7 @@ JOIN backup_rpl_confirm f ON f.id_order=a.id_order
 WHERE g.idstart IN (
  SELECT s.idstart FROM start s JOIN branch b ON s.codeuker=b.codeuker
  WHERE s.closestart LIKE '%1%'
- AND s.tglstart BETWEEN ? AND ?
+ AND DATE(s.tglstart) BETWEEN ? AND ?
  AND b.nmb LIKE CONCAT('%',?,'%')
 )
 AND c.jenis_mesin IN ('ATM','CRM')

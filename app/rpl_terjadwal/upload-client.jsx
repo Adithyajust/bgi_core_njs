@@ -1,6 +1,7 @@
 "use client"
 import { useEffect, useRef, useState } from "react"
 import { ReplenishAutocomplete } from "@/components/replenish-autocomplete"
+import UpdateDSRButton from "@/components/UpdateDSRButton"
 import RplReport from "./report-client"
 import RplParameters from "./parameter-client"
 import "./rpl-upload.css"
@@ -95,10 +96,14 @@ export default function RplUpload() {
       <p className="rpl-upload-help">Gunakan sheet <strong>Data Detail TID Perencanaan</strong>. Data Detail TID DSR akan diambil otomatis dari CRO saat proses upload. Gunakan 10 kolom A–J sesuai contoh Anda. Kolom F berisi pagu Perencanaan/DSR; kolom G berisi Forecast/Realisasi; H–J berisi Penyebab, Kendala, dan Catatan. Parameter berasal dari upload tersendiri untuk unit yang dipilih. Date berisi angka hari. Format lama tetap didukung.</p>
       <a className="ghost-button" href={`${API}?template=1`} download="RPL-Template-Upload.xlsx">Unduh template Perencanaan</a>
       <div className="rpl-upload-fields">
-        <label>Periode pelaporan<input type="month" min="2000-01" max="2099-12" value={period} disabled={!!busy || parametersBusy} onChange={e => { setPeriod(e.target.value); invalidate() }} /></label>
-        <label>File Excel<input type="file" accept=".xlsx" disabled={!!busy || parametersBusy} onChange={e => { setFile(e.target.files?.[0] || null); invalidate() }} /><small>Maksimal 10 MB · 20.000 baris data per sheet.</small></label>
-      </div>
-      <div className="rpl-upload-actions"><button className="primary-button" type="button" disabled={!!busy || parametersBusy || !file || !period || !selectedUker} onClick={() => upload("preview")}>{busy === "preview" ? "Membaca dan memvalidasi…" : "Preview & Validasi"}</button>{preview && <button className="ghost-button" type="button" disabled={!!busy || parametersBusy || preview.error_count > 0} onClick={() => upload("commit")}>{busy === "commit" ? "Menyimpan…" : "Simpan ke Database"}</button>}</div>
+              <label>Periode pelaporan<input type="month" min="2000-01" max="2099-12" value={period} disabled={!!busy || parametersBusy} onChange={e => { setPeriod(e.target.value); invalidate() }} /></label>
+              <label>File Excel<input type="file" accept=".xlsx" disabled={!!busy || parametersBusy} onChange={e => { setFile(e.target.files?.[0] || null); invalidate() }} /><small>Maksimal 10 MB · 20.000 baris data per sheet.</small></label>
+            </div>
+            <div className="rpl-upload-actions">
+              <button className="primary-button" type="button" disabled={!!busy || parametersBusy || !file || !period || !selectedUker} onClick={() => upload("preview")}>{busy === "preview" ? "Membaca dan memvalidasi…" : "Preview & Validasi"}</button>
+              {preview && <button className="ghost-button" type="button" disabled={!!busy || parametersBusy || preview.error_count > 0} onClick={() => upload("commit")}>{busy === "commit" ? "Menyimpan…" : "Simpan ke Database"}</button>}
+              {selectedUker && period && <UpdateDSRButton period={period} ukerId={selectedUker.value} />}
+            </div>
       {error && <p role="alert" className="rpl-upload-error">{error}</p>}{message && <p role="status" className="rpl-upload-success">{message}</p>}
     </section>
     {preview && <section className="panel"><div className="panel-header"><div><p className="eyebrow">02 · Preview sebelum simpan</p><h3>Hasil pembacaan Excel</h3></div></div>

@@ -89,7 +89,7 @@ function ProfileDetail({ label, value }) {
   )
 }
 
-export function Header() {
+export function Header({ onToggleSidebar, isSidebarCollapsed = false }) {
   const router = useRouter()
   const profileMenuRef = useRef(null)
   const { user } = useAppBootstrap()
@@ -209,6 +209,21 @@ export function Header() {
       </div>
 
       <div className="header-actions">
+        <button
+          className="sidebar-toggle-button"
+          type="button"
+          onClick={onToggleSidebar}
+          aria-label={isSidebarCollapsed ? "Tampilkan sidebar" : "Sembunyikan sidebar"}
+          aria-expanded={!isSidebarCollapsed}
+          title={isSidebarCollapsed ? "Tampilkan sidebar" : "Sembunyikan sidebar"}
+        >
+          <span className="sidebar-toggle-icon" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+        </button>
+
         <label className="search-box header-search">
           <span>⌕</span>
 

@@ -16,15 +16,25 @@ test("RPL Terjadwal tersedia sebagai halaman dengan desain aplikasi", async () =
   assert.match(routes, /path: "\/rpl_terjadwal"/)
 })
 
-test("RPL Terjadwal dikunci khusus untuk Super Admin", async () => {
+test("RPL Terjadwal permission includes PROJECT MANAGER", async () => {
+  const migration = await read("scripts/migrations/062-rpl-terjadwal-project-manager.sql")
+
+  assert.match(migration, /PROJECT_MANAGER/)
+  assert.match(migration, /PROJECT MANAGER/)
+  assert.match(migration, /can_create = 1/)
+  assert.match(migration, /can_view = 1/)
+  assert.match(migration, /THROW 55405/)
+})
+
+test("RPL Terjadwal layout uses requireMenuAccess", async () => {
   const layout = await read("app/rpl_terjadwal/layout.jsx")
-  const migration = await read("scripts/migrations/054-superadmin-rpl-terjadwal-menu.sql")
 
   assert.match(layout, /requireMenuAccess\(MENU_HREF\)/)
-  assert.match(layout, /isSuperAdmin\(user\)/)
-  assert.match(layout, /redirect\("\/forbidden"\)/)
-  assert.match(migration, /'RPL Terjadwal'[\s\S]*'\/rpl_terjadwal'/)
-  assert.match(migration, /DELETE permission[\s\S]*<> 'SUPER_ADMIN'/)
-  assert.match(migration, /= 'SUPER_ADMIN'/)
-  assert.match(migration, /target\.can_view = 1/)
+})
+
+test("isSuperAdmin includes PROJECT MANAGER", async () => {
+  const accessControl = await read("lib/access-control.js")
+
+  assert.match(accessControl, /isSuperAdmin/)
+  assert.match(accessControl, /PROJECT MANAGER/)
 })

@@ -42,6 +42,32 @@ export function AppShell({ children }) {
   const [isChecking, setIsChecking] = useState(!isLoginPage)
   const [errorMessage, setErrorMessage] = useState("")
   const [reloadKey, setReloadKey] = useState(0)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem("sidebarCollapsed")
+        if (stored !== null) return JSON.parse(stored)
+      } catch {
+        // ignore parse errors
+      }
+    }
+    return false
+  })
+  const [isHydrated, setIsHydrated] = useState(false)
+
+  useEffect(() => {
+    setIsHydrated(true)
+  }, [])
+
+  useEffect(() => {
+    if (isHydrated) {
+      try {
+        localStorage.setItem("sidebarCollapsed", JSON.stringify(isSidebarCollapsed))
+      } catch {
+        // ignore write errors
+      }
+    }
+  }, [isSidebarCollapsed, isHydrated])
 
   const reloadBootstrap = useCallback(() => {
     setIsChecking(true)
@@ -114,10 +140,16 @@ export function AppShell({ children }) {
 
   return (
     <AppBootstrapProvider value={{ ...bootstrap, reloadBootstrap }}>
-      <div className="app-shell">
-        <Sidebar />
+      <div className={`app-shell${isSidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+        <Sidebar
+          isCollapsed={isSidebarCollapsed}
+          onToggleSidebar={() => setIsSidebarCollapsed((v) => !v)}
+        />
         <main className="workspace">
-          <Header />
+          <Header
+            onToggleSidebar={() => setIsSidebarCollapsed((v) => !v)}
+            isSidebarCollapsed={isSidebarCollapsed}
+          />
           <Navbar />
           <div className="content-area">{children}</div>
           <Footer />
